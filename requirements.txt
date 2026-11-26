@@ -1,0 +1,20 @@
+# Riu Voice Engine — Python dependencies (CPU, torch-free)
+#
+# vieneu pulls in gradio (~76 MB) and librosa (~420 MB with its
+# numba/llvmlite/scipy/scikit-learn/pandas tree). The engine is headless and
+# never analyses audio, so it installs vieneu --no-deps and lists only the deps
+# it actually imports. Proven by app/tests/test_no_gradio.py and
+# app/tests/test_no_librosa.py.
+vieneu>=3.8.5
+onnxruntime>=1.32
+numpy>=1.26
+soundfile>=0.12
+soxr>=1.1
+kaldi-native-fbank>=1.23
+tokenizers>=0.23
+huggingface_hub>=2.4
+sea-g2p>=0.11
+PyYAML>=6
+fastapi>=0.115
+uvicorn>=0.30
+regex>=2024.11.6

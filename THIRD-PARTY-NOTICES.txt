@@ -1,0 +1,69 @@
+RIU VOICE ENGINE — THIRD-PARTY NOTICES
+======================================
+
+Bản phát hành này có kèm các thành phần bên thứ ba. Giữ nguyên file này khi
+bạn chia sẻ, sao chép hoặc đóng gói lại thư mục Riu Voice Engine.
+
+-------------------------------------------------------------------------------
+1. VieNeu-TTS (SDK `vieneu` + model VieNeu-TTS v3 Turbo)
+-------------------------------------------------------------------------------
+License:     Apache License 2.0
+Tác giả:     Phạm Nguyễn Ngọc Bảo
+Source:      https://github.com/pnnbao97/VieNeu-TTS
+Model:       https://huggingface.co/pnnbao-ump/VieNeu-TTS-v3-Turbo
+PyPI:        https://pypi.org/project/vieneu/
+
+Yêu cầu của license (Apache-2.0, mục 4) được đáp ứng như sau:
+
+  (a) Kèm một bản license      -> file này + LICENSES/Apache-2.0.txt
+  (b) Ghi rõ file đã sửa       -> xem mục "Ghi chú thay đổi" bên dưới
+  (c) Giữ notice bản quyền     -> khối này
+  (d) NOTICE (nếu có)          -> package không kèm file NOTICE riêng
+
+Giữ nguyên attribution cho CẢ HAI khi phân phối lại:
+  - dự án gốc:     pnnbao97/VieNeu-TTS
+  - HF package:    pnnbao-ump/VieNeu-TTS-v3-Turbo
+
+Ghi chú thay đổi (mục 4b): Riu Voice Engine KHÔNG sửa mã nguồn vieneu.
+Chúng tôi chỉ dùng nó như một thư viện, và KHÔNG cài các dependency không dùng
+(`gradio`, `librosa` cùng cây numba/llvmlite/scipy/scikit-learn/pandas) để giảm
+kích thước gói. Việc lược bỏ này không thay đổi hành vi của vieneu.
+
+Quyền sử dụng (theo tác giả):
+  - Giọng đọc dựng sẵn (preset voices) và audio tạo ra từ chúng ĐƯỢC dùng cho
+    mục đích thương mại, không cần license hay phí thêm.
+  - Nhân bản giọng nói (voice cloning) là trách nhiệm của người dùng: phải có
+    quyền của người được nhân bản. Không dùng để giả mạo, lừa đảo hoặc gây
+    nhầm lẫn.
+
+-------------------------------------------------------------------------------
+2. MOSS-Audio-Tokenizer-Nano (audio codec của model)
+-------------------------------------------------------------------------------
+License:     Apache License 2.0
+Source:      https://huggingface.co/OpenMOSS-Team/MOSS-Audio-Tokenizer-Nano
+Phân phối qua: vieneu (tải kèm model)
+
+-------------------------------------------------------------------------------
+3. sea-g2p (chuyển chữ -> âm vị tiếng Việt/Anh)
+-------------------------------------------------------------------------------
+License:     xem repository của tác giả
+Source:      https://github.com/pnnbao97/sea-g2p
+Phân phối qua: vieneu
+
+-------------------------------------------------------------------------------
+4. Thư viện Python khác (đóng gói trong thư mục runtime/)
+-------------------------------------------------------------------------------
+Mỗi package giữ metadata license của nó ở runtime/.../site-packages/*.dist-info/
+(tệp METADATA và LICENSE). Các nhóm chính:
+
+  Apache-2.0      : onnxruntime, fastapi, starlette, uvicorn, httpx...
+  BSD             : numpy, soundfile (+ libsndfile LGPL), tokenizers...
+  MIT             : pydantic, huggingface_hub, soxr, PyYAML, uvicorn...
+  Python-2.0/PSF  : CPython (python-build-standalone)
+
+Không xoá thư mục *.dist-info: đó là nơi lưu license và attribution của các
+thành phần trên.
+
+-------------------------------------------------------------------------------
+Toàn văn Apache License 2.0: xem LICENSES/Apache-2.0.txt
+-------------------------------------------------------------------------------

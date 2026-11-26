@@ -1,0 +1,96 @@
+# Build the Riu Voice Engine portable zips.
+#
+# One job per OS on purpose: the runtime ships a native Python interpreter, so a
+# macOS zip can only be produced on macOS (an aarch64-apple-darwin python is a
+# Mach-O binary; Linux/WSL fails with "Exec format error"). Same for Windows.
+name: Build
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ["voice-engine-v*", "v*"]
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  build:
+    name: ${{ matrix.target }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            target: win-x64
+            packages: false
+          - os: macos-14 # Apple Silicon
+            target: macos-arm64
+            packages: true
+          - os: macos-13 # Intel
+            target: macos-x64
+            packages: true
+          - os: ubuntu-22.04
+            target: linux-x64
+            packages: true
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install zip (Linux)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y zip unzip
+
+      - name: Build zip
+        run: |
+          if [ "${{ matrix.packages }}" = "true" ]; then
+            PY_TARGET=${{ matrix.target }} bash scripts/build-portable.sh
+          else
+            pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/build-portable.ps1
+          fi
+
+      - name: Verify zip
+        run: |
+          unzip -Z1 dist/Riu-Voice-Engine-v*-${{ matrix.target }}.zip > /tmp/listing.txt
+          for f in runtime/bin/python3 runtime/python.exe app/api.py \
+                   scripts/install.sh scripts/install.ps1 scripts/stop.sh scripts/stop.ps1 \
+                   THIRD-PARTY-NOTICES.txt LICENSES/Apache-2.0.txt; do
+            grep -qx "$f" /tmp/listing.txt || { echo "MISSING $f"; exit 1; }
+          done
+          unzip -p dist/Riu-Voice-Engine-v*-${{ matrix.target }}.zip requirements.txt | grep -q '^regex'
+          echo "zip OK"
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Riu-Voice-Engine-${{ matrix.target }}
+          path: dist/Riu-Voice-Engine-v*-${{ matrix.target }}.zip
+          if-no-files-found: error
+
+  release:
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Checksums
+        run: |
+          cd dist
+          sha256sum *.zip > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist/*.zip
+            dist/SHA256SUMS.txt
+          fail_on_unmatched_files: true
+          generate_release_notes: true

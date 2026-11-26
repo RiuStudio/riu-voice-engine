@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Riu Voice Engine — Cài đặt</title>
+    <link rel="stylesheet" href="/static/style.css" />
+  </head>
+  <body>
+    <header class="brand">
+      <span class="mark" aria-hidden="true">R</span>
+      <div>
+        <h1><em>Riu</em> Voice Engine</h1>
+        <p id="engine-status" class="muted">Đang kết nối…</p>
+      </div>
+      <span id="device-badge" class="badge" hidden></span>
+    </header>
+
+    <nav class="tabs" role="tablist">
+      <button role="tab" id="tab-voice" aria-selected="true" data-tab="voice">Giọng đọc</button>
+      <button role="tab" id="tab-dict" aria-selected="false" data-tab="dictionary">Từ điển phát âm</button>
+    </nav>
+
+    <main>
+      <!-- ---------------------------------------------------------- Giọng đọc -->
+      <section id="panel-voice" class="panel" role="tabpanel" aria-labelledby="tab-voice">
+        <div class="card">
+          <div class="card-head">
+            <h2>Giọng đọc</h2>
+            <button class="ghost" id="reload-voices" type="button">Quét lại giọng</button>
+          </div>
+          <label class="field">
+            <span>Chọn giọng</span>
+            <select id="voice-select"></select>
+          </label>
+          <label class="field">
+            <span>Tốc độ</span>
+            <div class="speed-row">
+              <div class="presets" id="speed-presets"></div>
+              <input id="speed-range" type="range" min="0.6" max="1.4" step="0.05" />
+              <output id="speed-value">1.00×</output>
+            </div>
+          </label>
+          <label class="field">
+            <span>Nghe thử</span>
+            <div class="row">
+              <input id="test-text" value="Xin chào, đây là giọng đọc của Riu Voice Engine." />
+              <button class="primary" id="test-button" type="button">Nghe thử</button>
+            </div>
+          </label>
+          <p class="hint">Giọng đọc chạy ngay trên máy bạn. Văn bản không rời khỏi thiết bị.</p>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <h2>Máy & tự khởi động</h2>
+          </div>
+          <dl class="kv">
+            <dt>Thiết bị</dt><dd id="kv-device">—</dd>
+            <dt>Model</dt><dd id="kv-model">—</dd>
+            <dt>Tự khởi động cùng máy</dt><dd id="kv-autostart">—</dd>
+            <dt>Địa chỉ</dt><dd><code id="kv-url">—</code></dd>
+          </dl>
+          <div class="row end">
+            <button class="ghost" id="toggle-autostart" type="button">Bật tự khởi động</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ------------------------------------------------------------- Từ điển -->
+      <section id="panel-dictionary" class="panel" role="tabpanel" aria-labelledby="tab-dict" hidden>
+        <div class="card">
+          <div class="card-head">
+            <h2>Từ điển phát âm</h2>
+            <span class="muted small" id="dict-meta">—</span>
+          </div>
+          <p class="hint">
+            Thêm từ viết tắt hoặc tên riêng để máy đọc đúng. Từ điển chỉ đổi cách đọc —
+            chữ trong video giữ nguyên.
+          </p>
+
+          <div class="add-row">
+            <input id="entry-term" placeholder="Từ, ví dụ: TP.HCM" />
+            <span class="arrow" aria-hidden="true">→</span>
+            <input id="entry-read" placeholder="Cách đọc, ví dụ: thành phố Hồ Chí Minh" />
+            <select id="entry-mode" title="Kiểu">
+              <option value="replace">Thay thế</option>
+              <option value="phoneme">Phiên âm</option>
+            </select>
+            <label class="check" title="Phân biệt hoa thường">
+              <input id="entry-case" type="checkbox" /> <span>Aa</span>
+            </label>
+            <button class="primary" id="entry-add" type="button">Thêm</button>
+          </div>
+
+          <div class="table-wrap">
+            <table id="dict-table">
+              <thead>
+                <tr>
+                  <th>Từ</th>
+                  <th>Cách đọc</th>
+                  <th>Kiểu</th>
+                  <th>Hoa thường</th>
+                  <th>Bật</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody id="dict-body"></tbody>
+            </table>
+            <p id="dict-empty" class="empty" hidden>
+              Chưa có mục nào. Thử thêm “TP.HCM” để bắt đầu.
+            </p>
+          </div>
+
+          <div class="row between wrap">
+            <div class="row">
+              <label class="file">
+                Nhập từ file
+                <input id="import-file" type="file" accept=".csv,.txt,.json" hidden />
+              </label>
+              <button class="ghost" id="export-csv" type="button">Xuất CSV</button>
+              <button class="ghost danger" id="reset-dict" type="button">Khôi phục mặc định</button>
+            </div>
+            <span class="muted small" id="dict-revision"></span>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <h2>So sánh trước / sau</h2>
+          </div>
+          <textarea id="preview-input" rows="2">Tôi dùng CIT ở TP.HCM, Q.7, giá 2 tỷ.</textarea>
+          <div class="preview-grid">
+            <div>
+              <h3>Trước</h3>
+              <p class="preview-text" id="preview-before">—</p>
+            </div>
+            <div>
+              <h3>Sau khi áp từ điển</h3>
+              <p class="preview-text" id="preview-after">—</p>
+            </div>
+          </div>
+          <div class="row end">
+            <button class="ghost" id="preview-without" type="button">Nghe bản gốc</button>
+            <button class="primary" id="preview-with" type="button">Nghe sau khi áp</button>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="foot">
+      <span id="version" class="muted small">—</span>
+      <span class="row">
+        <a class="link" id="license-link" href="/license" target="_blank" rel="noreferrer">Giấy phép</a>
+        <button class="link danger" id="shutdown" type="button">Thoát engine</button>
+      </span>
+    </footer>
+
+    <div id="toast" class="toast" role="status" hidden></div>
+    <div id="confirm" class="modal" hidden>
+      <div class="modal-box">
+        <h3 id="confirm-title">Xoá mục này?</h3>
+        <p id="confirm-body" class="muted"></p>
+        <div class="row end">
+          <button class="ghost" id="confirm-cancel" type="button">Huỷ</button>
+          <button class="danger solid" id="confirm-ok" type="button">Xoá</button>
+        </div>
+      </div>
+    </div>
+
+    <script src="/static/app.js"></script>
+  </body>
+</html>

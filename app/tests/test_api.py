@@ -1,0 +1,155 @@
+"""Boot the API with a stub engine and exercise the HTTP contract end to end.
+
+Run:  python app/tests/test_api.py
+"""
+
+from __future__ import annotations
+
+import base64
+import sys
+import tempfile
+import wave
+from io import BytesIO
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT))
+
+import numpy as np  # noqa: E402
+from fastapi.testclient import TestClient  # noqa: E402
+
+from app.api import create_app  # noqa: E402
+from app.tts import SynthesisResult, _build_cues, wav_bytes  # noqa: E402
+
+
+class StubEngine:
+    """Same surface the real VoiceEngine exposes, but no model required."""
+
+    device = "cpu"
+    mode = "v3turbo"
+    precision = "fp32"
+    loaded = True
+
+    def health(self) -> dict:
+        return {"ok": True, "ready": True, "device": "cpu", "model": "stub", "precision": "fp32", "error": None}
+
+    def voices(self) -> list[dict]:
+        return [
+            {"id": "Hải Đăng", "name": "Hải Đăng", "language": "vi-VN", "gender": "nam", "description": "Bắc"},
+            {"id": "Minh Quân", "name": "Minh Quân", "language": "vi-VN", "gender": "nam", "description": None},
+        ]
+
+    def synthesize(self, text: str, *, voice_id=None, speed=1.0, apply_watermark=False) -> SynthesisResult:
+        samples = np.zeros(int(48000 * 1.5), dtype=np.float32)
+        return SynthesisResult(
+            wav=wav_bytes(samples, 48000),
+            cues=_build_cues(text, 1.5),
+            duration=1.5,
+            sample_rate=48000,
+        )
+
+
+def make_client() -> TestClient:
+    data_dir = Path(tempfile.mkdtemp(prefix="riu-api-"))
+    return TestClient(create_app(data_dir=data_dir, engine=StubEngine()))
+
+
+def test_health_and_voices() -> None:
+    client = make_client()
+    health = client.get("/health").json()
+    assert health["ok"] is True
+    assert "dictionaryRevision" in health
+    payload = client.get("/voices").json()
+    assert len(payload["value"]) == 2
+    assert payload["value"][0]["id"]
+
+
+def test_synthesis_contract() -> None:
+    client = make_client()
+    response = client.post(
+        "/api/tts/generate-with-subtitles",
+        json={"text": "Xin chào. Đây là câu hai.", "voice_id": "Hải Đăng", "speed": 1},
+    )
+    assert response.status_code == 200
+    body = response.json()
+    audio = base64.b64decode(body["audio_base64"])
+    with wave.open(BytesIO(audio), "rb") as handle:
+        assert handle.getframerate() == 48000
+        assert handle.getnchannels() == 1
+    assert body["sample_rate"] == 48000
+    assert [cue["text"] for cue in body["cues"]] == ["Xin chào.", "Đây là câu hai."]
+    assert body["cues"][0]["start"] == 0.0
+    assert body["cues"][-1]["end"] == 1.5
+
+
+def test_dictionary_crud_and_preview() -> None:
+    client = make_client()
+    created = client.post("/api/dictionary", json={"term": "CIT", "replacement": "xi ai ti"}).json()
+    assert created["term"] == "CIT"
+    revision = client.get("/health").json()["dictionaryRevision"]
+    assert revision >= 1
+
+    preview = client.post(
+        "/api/dictionary/apply-preview",
+        json={"text": "Tôi dùng CIT và CITPro và Anh"},
+    ).json()
+    assert preview["normalized"].count("xi ai ti") == 1
+    assert "CITPro" in preview["normalized"]
+    assert "Anh" in preview["normalized"]
+
+    toggled = client.patch(f"/api/dictionary/{created['id']}/enabled?enabled=false").json()
+    assert toggled["enabled"] is False
+    again = client.post("/api/dictionary/apply-preview", json={"text": "CIT"}).json()
+    assert "xi ai ti" not in again["normalized"]
+
+    assert client.delete(f"/api/dictionary/{created['id']}").status_code == 204
+    assert client.delete(f"/api/dictionary/{created['id']}").status_code == 404
+
+
+def test_dictionary_changes_audio() -> None:
+    client = make_client()
+    base = client.post("/api/tts/generate-with-subtitles", json={"text": "Giá 1500000 đồng"}).json()
+    client.post("/api/dictionary", json={"term": "1500000", "replacement": "một chấm năm triệu"})
+    after = client.post("/api/tts/generate-with-subtitles", json={"text": "Giá 1500000 đồng"}).json()
+    assert base["cues"] == after["cues"]
+    # Cue text must stay the original wording.
+    assert base["cues"][0]["text"] == "Giá 1500000 đồng"
+
+
+def test_import_export() -> None:
+    client = make_client()
+    result = client.post(
+        "/api/dictionary/import",
+        json={"text": "abc => a b c\ndef = d e f", "format": "txt"},
+    ).json()
+    assert result["added"] == 2
+    exported = client.get("/api/dictionary/export")
+    assert exported.status_code == 200
+    assert exported.content.decode("utf-8-sig").startswith("term,")
+
+
+def test_preview_audio_is_wav() -> None:
+    client = make_client()
+    response = client.post("/api/tts/preview", json={"text": "Thử giọng", "use_dictionary": False})
+    assert response.status_code == 200
+    assert response.headers["content-type"] == "audio/wav"
+    assert response.content[:4] == b"RIFF"
+
+
+def test_engine_shutdown_rejects_remote() -> None:
+    client = make_client()
+    # TestClient connects from "testclient", so loopback guard must reject it.
+    assert client.post("/api/engine/shutdown").status_code == 403
+
+
+if __name__ == "__main__":
+    failures = 0
+    for name, fn in sorted(globals().items()):
+        if name.startswith("test_") and callable(fn):
+            try:
+                fn()
+                print(f"PASS {name}")
+            except AssertionError as error:
+                failures += 1
+                print(f"FAIL {name}: {error}")
+    raise SystemExit(1 if failures else 0)

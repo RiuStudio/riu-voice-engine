@@ -1,0 +1,21 @@
+{
+  "entries": [
+    { "id": "b-tphcm", "term": "TP.HCM", "replacement": "thành phố Hồ Chí Minh", "mode": "replace" },
+    { "id": "b-tphcm2", "term": "TPHCM", "replacement": "thành phố Hồ Chí Minh", "mode": "replace" },
+    { "id": "b-hn", "term": "HN", "replacement": "Hà Nội", "mode": "replace", "case_sensitive": true },
+    { "id": "b-q1", "term": "Q.1", "replacement": "quận một", "mode": "replace" },
+    { "id": "b-q2", "term": "Q.2", "replacement": "quận hai", "mode": "replace" },
+    { "id": "b-q3", "term": "Q.3", "replacement": "quận ba", "mode": "replace" },
+    { "id": "b-q4", "term": "Q.4", "replacement": "quận bốn", "mode": "replace" },
+    { "id": "b-q5", "term": "Q.5", "replacement": "quận năm", "mode": "replace" },
+    { "id": "b-q7", "term": "Q.7", "replacement": "quận bảy", "mode": "replace" },
+    { "id": "b-vnd", "term": "VNĐ", "replacement": "đồng", "mode": "replace" },
+    { "id": "b-vnd2", "term": "VND", "replacement": "đồng", "mode": "replace" },
+    { "id": "b-amp", "term": "&", "replacement": "và", "mode": "replace" },
+    { "id": "b-vs", "term": "vs", "replacement": "với", "mode": "replace" },
+    { "id": "b-wc", "term": "WC", "replacement": "vệ sinh", "mode": "replace" },
+    { "id": "b-pn", "term": "PN", "replacement": "phòng ngủ", "mode": "replace", "case_sensitive": true },
+    { "id": "b-sdt", "term": "SĐT", "replacement": "số điện thoại", "mode": "replace" },
+    { "id": "b-cty", "term": "cty", "replacement": "công ty", "mode": "replace" }
+  ]
+}

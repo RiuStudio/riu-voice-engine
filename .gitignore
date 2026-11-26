@@ -1,0 +1,11 @@
+# Build output — not committed
+dist/
+.cache/
+data/logs/
+data/*.pid
+data/engine.port
+data/settings.json
+data/dictionary.json
+**/__pycache__/
+*.pyc
+.venv/
