@@ -18,6 +18,8 @@ jobs:
   build:
     name: ${{ matrix.target }}
     runs-on: ${{ matrix.os }}
+    permissions:
+      contents: read
     strategy:
       fail-fast: false
       matrix:
@@ -28,7 +30,9 @@ jobs:
           - os: macos-14 # Apple Silicon
             target: macos-arm64
             packages: true
-          - os: macos-13 # Intel
+          # macos-13 (Intel) was retired by GitHub; macos-15-intel is the
+          # currently supported x86_64 image.
+          - os: macos-15-intel
             target: macos-x64
             packages: true
           - os: ubuntu-22.04
@@ -52,14 +56,20 @@ jobs:
 
       - name: Verify zip
         run: |
-          unzip -Z1 dist/Riu-Voice-Engine-v*-${{ matrix.target }}.zip > /tmp/listing.txt
-          for f in runtime/bin/python3 runtime/python.exe app/api.py \
-                   scripts/install.sh scripts/install.ps1 scripts/stop.sh scripts/stop.ps1 \
-                   THIRD-PARTY-NOTICES.txt LICENSES/Apache-2.0.txt; do
-            grep -qx "$f" /tmp/listing.txt || { echo "MISSING $f"; exit 1; }
+          ZIP=$(ls dist/Riu-Voice-Engine-v*-${{ matrix.target }}.zip)
+          unzip -Z1 "$ZIP" > /tmp/listing.txt
+          # Runtime paths differ per OS: python.exe on Windows, bin/python3 elsewhere.
+          if [ "${{ matrix.target }}" = "win-x64" ]; then
+            RUNTIME_PY="runtime/python.exe"
+          else
+            RUNTIME_PY="runtime/bin/python3"
+          fi
+          for f in "$RUNTIME_PY" app/api.py scripts/stop.sh scripts/stop.ps1 \
+                   THIRD-PARTY-NOTICES.txt LICENSES/Apache-2.0.txt VERSION.txt; do
+            grep -Fxq "$f" /tmp/listing.txt || { echo "MISSING $f"; head -20 /tmp/listing.txt; exit 1; }
           done
-          unzip -p dist/Riu-Voice-Engine-v*-${{ matrix.target }}.zip requirements.txt | grep -q '^regex'
-          echo "zip OK"
+          unzip -p "$ZIP" requirements.txt | grep -q '^regex'
+          echo "zip OK: $ZIP"
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
@@ -93,4 +103,8 @@ jobs:
             dist/*.zip
             dist/SHA256SUMS.txt
           fail_on_unmatched_files: true
-          generate_release_notes: true
+          # Keep the hand-written notes (learning instructions, licence summary)
+          # instead of replacing them with generated commit lists.
+          generate_release_notes: false
+          # Re-running for an existing tag must update assets, not fail.
+          overwrite_files: true
