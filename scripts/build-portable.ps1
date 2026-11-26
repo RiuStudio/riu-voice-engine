@@ -76,7 +76,18 @@ if (-not (Test-Path $RuntimeArchive)) {
 Write-Host "Giai nen runtime..."
 $Extracted = Join-Path $Work "runtime-src"
 New-Item -ItemType Directory -Force -Path $Extracted | Out-Null
-tar -xzf $RuntimeArchive -C $Extracted
+# The `tar` on PATH is GNU tar from Git for Windows (bsdtar on some images). It
+# reads a drive letter in an absolute path as an rsh host ("Cannot connect to
+# D: resolve failed"), so keep the archive path local-explicit and never rely on
+# PowerShell's argument quoting for backslashes.
+$TarArchive = $RuntimeArchive.Replace('\', '/')
+$TarDir = $Extracted.Replace('\', '/')
+& tar --force-local -xzf $TarArchive -C $TarDir
+if ($LASTEXITCODE -ne 0) {
+  # --force-local is GNU-only; bsdtar rejects it, so retry without it.
+  & tar -xzf $TarArchive -C $TarDir
+  if ($LASTEXITCODE -ne 0) { throw "Giai nen runtime that bai (tar exit $LASTEXITCODE)." }
+}
 Move-Item (Join-Path $Extracted "python") (Join-Path $Stage "runtime")
 
 # 3. Dependencies (CPU, torch-free). Model weights download on first use.
