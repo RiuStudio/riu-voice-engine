@@ -27,11 +27,12 @@ jobs:
           - os: windows-latest
             target: win-x64
             packages: false
-          - os: macos-14 # Apple Silicon
+          # macOS runner images are retired on a schedule: macos-14 and
+          # macos-13 are both gone (Nov 2026), macos-15 is the supported
+          # arm64 image and macos-15-intel the supported x86_64 one.
+          - os: macos-15
             target: macos-arm64
             packages: true
-          # macos-13 (Intel) was retired by GitHub; macos-15-intel is the
-          # currently supported x86_64 image.
           - os: macos-15-intel
             target: macos-x64
             packages: true
