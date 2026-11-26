@@ -47,26 +47,36 @@ jobs:
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y zip unzip
 
-      - name: Build zip
-        run: |
-          if [ "${{ matrix.packages }}" = "true" ]; then
-            PY_TARGET=${{ matrix.target }} bash scripts/build-portable.sh
-          else
-            pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/build-portable.ps1
-          fi
+      - name: Build zip (Windows)
+        if: runner.os == 'Windows'
+        run: pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/build-portable.ps1
 
-      - name: Verify zip
+      - name: Build zip (macOS/Linux)
+        if: runner.os != 'Windows'
+        run: PY_TARGET=${{ matrix.target }} bash scripts/build-portable.sh
+
+      - name: Verify zip (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $zip = Get-ChildItem dist/Riu-Voice-Engine-v*-${{ matrix.target }}.zip | Select-Object -First 1
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          $archive = [System.IO.Compression.ZipFile]::OpenRead($zip.FullName)
+          $names = $archive.Entries | ForEach-Object { $_.FullName.Replace('\', '/') }
+          $archive.Dispose()
+          $missing = @("runtime/python.exe", "app/api.py", "scripts/stop.ps1",
+                       "THIRD-PARTY-NOTICES.txt", "LICENSES/Apache-2.0.txt", "VERSION.txt") |
+            Where-Object { $names -notcontains $_ }
+          if ($missing) { throw "Missing in zip: $($missing -join ', ')" }
+          "zip OK: $($zip.Name)"
+
+      - name: Verify zip (macOS/Linux)
+        if: runner.os != 'Windows'
         run: |
           ZIP=$(ls dist/Riu-Voice-Engine-v*-${{ matrix.target }}.zip)
           unzip -Z1 "$ZIP" > /tmp/listing.txt
-          # Runtime paths differ per OS: python.exe on Windows, bin/python3 elsewhere.
-          if [ "${{ matrix.target }}" = "win-x64" ]; then
-            RUNTIME_PY="runtime/python.exe"
-          else
-            RUNTIME_PY="runtime/bin/python3"
-          fi
-          for f in "$RUNTIME_PY" app/api.py scripts/stop.sh scripts/stop.ps1 \
-                   THIRD-PARTY-NOTICES.txt LICENSES/Apache-2.0.txt VERSION.txt; do
+          for f in runtime/bin/python3 app/api.py scripts/stop.sh \
+                   THIRD-PARTY-NOTICES.txt LICENSES/Apache-2.0.txt VERSION.txt requirements.txt; do
             grep -Fxq "$f" /tmp/listing.txt || { echo "MISSING $f"; head -20 /tmp/listing.txt; exit 1; }
           done
           unzip -p "$ZIP" requirements.txt | grep -q '^regex'

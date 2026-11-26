@@ -5,15 +5,19 @@
 # never analyses audio, so it installs vieneu --no-deps and lists only the deps
 # it actually imports. Proven by app/tests/test_no_gradio.py and
 # app/tests/test_no_librosa.py.
+#
+# Version floors are deliberately loose: onnxruntime ships platform wheels on
+# its own schedule (no 1.32 wheels exist for CPython 3.12), so pinning the
+# newest number breaks older interpreters. Pip resolves the newest available.
 vieneu>=3.8.5
-onnxruntime>=1.32
+onnxruntime>=1.17
 numpy>=1.26
 soundfile>=0.12
 soxr>=1.1
-kaldi-native-fbank>=1.23
-tokenizers>=0.23
-huggingface_hub>=2.4
-sea-g2p>=0.11
+kaldi-native-fbank>=1.20
+tokenizers>=0.20
+huggingface_hub>=0.23
+sea-g2p>=0.9
 PyYAML>=6
 fastapi>=0.115
 uvicorn>=0.30
