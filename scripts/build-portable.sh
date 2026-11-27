@@ -140,7 +140,7 @@ echo "Sao chep ma nguon..."
 for item in app scripts data moistdata; do
   [ -e "$ROOT/$item" ] && cp -R "$ROOT/$item" "$STAGE/"
 done
-for item in "Riu Voice Engine.bat" "Riu Voice Engine.command" "setup.sh" "README.txt" "requirements.txt" "THIRD-PARTY-NOTICES.txt"; do
+for item in "Riu Voice Engine.bat" "Riu Voice Engine.command" "cleanup.bat" "setup.sh" "README.txt" "requirements.txt" "THIRD-PARTY-NOTICES.txt"; do
   [ -e "$ROOT/$item" ] || { echo "Thieu $item trong source."; exit 1; }
   cp "$ROOT/$item" "$STAGE/"
 done
