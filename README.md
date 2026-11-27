@@ -81,10 +81,20 @@ python app/tests/test_no_regex_fallback.py
 
 RiuStudio gọi thẳng engine từ trình duyệt (trang HTTPS → `127.0.0.1`), nên **mọi response phải có
 `Access-Control-Allow-Origin`**, nếu không Chrome chặn trước khi app đọc được `/health`, `/voices`
-hay audio. `create_app()` gắn `CORSMiddleware` chỉ cho origin loopback (`127.0.0.1`, `localhost`,
-`*.localhost`, mọi cổng); site ngoài internet không được cấp. Preflight `OPTIONS` trả 200.
-`test_api.py::test_cors_grants_own_origins_only` khoá hành vi này — một bản build thiếu CORS sẽ
-khiến "Kiểm tra kết nối" báo không kết nối được dù `/health` vẫn 200.
+hay audio. `create_app()` gắn `CORSMiddleware` cho hai nhóm origin:
+
+- **Loopback**, mọi cổng: `127.0.0.1`, `localhost`, `*.localhost` (dev server, studio chạy local).
+- **Studio đã deploy**, khớp chính xác: mặc định `https://riustudio.samlution.com` và
+  `https://app.xuongreel.com`. Đổi domain thì đặt `RIU_ALLOWED_ORIGINS` (danh sách phân tách bằng
+  dấu phẩy, ví dụ `RIU_ALLOWED_ORIGINS=https://studio.example.com`) — biến này **cộng thêm** vào
+  danh sách mặc định.
+
+Site ngoài internet không được cấp. Preflight `OPTIONS` trả 200. Cùng danh sách đó được dùng cho
+`_require_loopback` (autostart/cleanup/shutdown), nếu không studio deploy sẽ đọc được `/health`
+nhưng bị 403 khi điều khiển engine.
+`test_api.py::test_cors_grants_own_origins_only` và `test_origin_guard_matches_cors_allowlist`
+khoá hành vi này — một bản build thiếu CORS sẽ khiến "Kiểm tra kết nối" báo không kết nối được
+dù `/health` vẫn 200 khi mở trực tiếp bằng trình duyệt.
 
 ### Dữ liệu (data dir)
 

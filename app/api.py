@@ -68,11 +68,14 @@ def create_app(*, data_dir: Path | str, engine: VoiceEngine | None = None) -> Fa
 
     # The studio calls us straight from the browser (https page -> loopback), so
     # every response needs CORS headers or Chrome drops it before the app can
-    # read /health, /voices or the TTS payload. Only our own origins are echoed
-    # (see _origin_allowed); everyone else gets no grant and the browser blocks.
+    # read /health, /voices or the TTS payload. Loopback is matched by regex and
+    # the hosted studio by exact origin (see _configured_origins); everyone else
+    # gets no grant and the browser blocks.
+    allowed_origins = _configured_origins()
+    app.state.allowed_origins = allowed_origins
     app.add_middleware(
         CORSMiddleware,
-        allow_origins=[],  # decided per-request by allow_origin_regex below
+        allow_origins=sorted(allowed_origins),
         allow_origin_regex=_ALLOWED_ORIGIN_REGEX,
         allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
         allow_headers=["Content-Type", "Accept", "X-API-Key"],
@@ -374,11 +377,27 @@ _ALLOWED_ORIGIN_REGEX = (
     r")(:\d+)?$"
 )
 
+# The hosted studio is not loopback, so its origin has to be named explicitly.
+# Extend or replace at runtime with RIU_ALLOWED_ORIGINS (comma separated) when
+# self-hosting on another domain.
+_DEFAULT_PUBLIC_ORIGINS = (
+    "https://riustudio.samlution.com",
+    "https://app.xuongreel.com",
+)
 
-def _origin_allowed(origin: str) -> bool:
+
+def _configured_origins() -> frozenset[str]:
+    raw = os.environ.get("RIU_ALLOWED_ORIGINS", "")
+    extra = {item.strip().rstrip("/").lower() for item in raw.split(",") if item.strip()}
+    return frozenset(origin.lower() for origin in _DEFAULT_PUBLIC_ORIGINS) | frozenset(extra)
+
+
+def _origin_allowed(origin: str, allowed: frozenset[str] | set[str] = frozenset()) -> bool:
     if not origin:
         return True
     if origin == "null":
+        return True
+    if origin.rstrip("/").lower() in allowed:
         return True
     parsed = urlsplit(origin)
     if parsed.scheme not in {"http", "https"}:
@@ -395,7 +414,8 @@ def _require_loopback(request: Request) -> None:
     if client not in {"127.0.0.1", "::1", "localhost"}:
         raise HTTPException(status_code=403, detail="Chỉ cho phép từ máy này")
     origin = request.headers.get("origin", "")
-    if not _origin_allowed(origin):
+    allowed = getattr(request.app.state, "allowed_origins", frozenset())
+    if not _origin_allowed(origin, allowed):
         raise HTTPException(status_code=403, detail="Chỉ cho phép từ máy này")
 
 

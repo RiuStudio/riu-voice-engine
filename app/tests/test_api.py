@@ -18,7 +18,7 @@ sys.path.insert(0, str(ROOT))
 import numpy as np  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 
-from app.api import create_app  # noqa: E402
+from app.api import _configured_origins, _origin_allowed, create_app  # noqa: E402
 from app.tts import SynthesisResult, _build_cues, wav_bytes  # noqa: E402
 
 
@@ -144,7 +144,12 @@ def test_cors_grants_own_origins_only() -> None:
     """
     client = TestClient(create_app(data_dir=Path(tempfile.mkdtemp(prefix="riu-cors-")), engine=StubEngine()))
 
-    for origin in ("http://localhost:3000", "http://127.0.0.1:3001", "http://app.localhost"):
+    for origin in (
+        "http://localhost:3000",
+        "http://127.0.0.1:3001",
+        "http://app.localhost",
+        "https://riustudio.samlution.com",
+    ):
         response = client.get("/health", headers={"Origin": origin})
         assert response.status_code == 200
         assert response.headers.get("access-control-allow-origin") == origin, origin
@@ -162,9 +167,26 @@ def test_cors_grants_own_origins_only() -> None:
     assert preflight.headers.get("access-control-allow-origin") == "http://localhost:3000"
 
     # Sites on the open internet must not receive a grant.
-    for origin in ("https://evil.example", "https://xuongreel.com"):
+    for origin in ("https://evil.example", "https://xuongreel.com", "https://samlution.com"):
         response = client.get("/health", headers={"Origin": origin})
         assert response.headers.get("access-control-allow-origin") is None, origin
+
+
+def test_origin_guard_matches_cors_allowlist() -> None:
+    """The engine-control guard must agree with CORS, or the hosted studio gets
+    403 on autostart/shutdown while reads work — a confusing half-connection."""
+    allowed = _configured_origins()
+
+    for origin in ("https://riustudio.samlution.com", "http://localhost:3000", "http://127.0.0.1:9999"):
+        assert _origin_allowed(origin, allowed), origin
+    # Trailing slash must not be a bypass (or a false rejection).
+    assert _origin_allowed("https://riustudio.samlution.com/", allowed)
+
+    for origin in ("https://evil.example", "https://riustudio.samlution.com.evil.example"):
+        assert not _origin_allowed(origin, allowed), origin
+
+    # Scripts (curl, the .bat launchers) send no Origin and must keep working.
+    assert _origin_allowed("", allowed)
 
 
 def test_engine_shutdown_rejects_remote() -> None:
