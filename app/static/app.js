@@ -40,10 +40,14 @@
     toastTimer = setTimeout(() => { el.hidden = true; }, 3200);
   }
 
-  function confirmDialog(title, body) {
+  function confirmDialog(title, body, options = {}) {
+    const { okLabel = "Xoá", danger = true } = options;
     return new Promise((resolve) => {
       $("confirm-title").textContent = title;
       $("confirm-body").textContent = body;
+      const ok = $("confirm-ok");
+      ok.textContent = okLabel;
+      ok.className = danger ? "danger solid" : "primary";
       $("confirm").hidden = false;
       const done = (value) => {
         $("confirm").hidden = true;
@@ -340,6 +344,150 @@
     }
   }
 
+  // ------------------------------------------------------------------ update
+
+  const UPDATE_LABELS = {
+    preparing: "Đang chuẩn bị cập nhật…",
+    verifying: "Đang kiểm tra gói tải về…",
+    extracting: "Đang giải nén…",
+    installing: "Đang cài bản mới…",
+    stopping: "Đang dừng engine…",
+    copying: "Đang cài bản mới…",
+    starting: "Đang khởi động lại…",
+    restarting: "Đang khởi động lại…",
+  };
+
+  function updateButton(busy) {
+    const button = $("update-install");
+    button.disabled = Boolean(busy);
+    button.textContent = busy ? "Đang cập nhật…" : "Cập nhật ngay";
+  }
+
+  function updateProgress(text) {
+    const el = $("update-progress");
+    el.textContent = text || "";
+    el.hidden = !text;
+  }
+
+  async function loadUpdate() {
+    let info;
+    try {
+      info = await api("/api/update/check");
+    } catch (error) {
+      $("update-hint").textContent = `Không kiểm tra được bản mới: ${error.message}`;
+      $("update-install").hidden = true;
+      return;
+    }
+    state.update = info;
+    $("update-version").textContent = `v${info.current || "—"}`;
+    $("update-notes").hidden = true;
+    $("update-install").hidden = true;
+
+    if (info.error) {
+      $("update-hint").textContent = info.error;
+      return;
+    }
+    if (info.hasUpdate) {
+      $("update-hint").textContent =
+        `Có bản mới v${info.latest} — bạn đang dùng v${info.current}. ` +
+        "Bấm cập nhật để tải về và cài đè; cài đặt và từ điển được giữ nguyên.";
+      $("update-install").hidden = false;
+      if (info.notes) {
+        $("update-notes").hidden = false;
+        $("update-notes-body").textContent = info.notes;
+      }
+      return;
+    }
+    $("update-hint").textContent = `Bạn đang dùng bản mới nhất (v${info.current}).`;
+  }
+
+  async function pollUpdate() {
+    let status;
+    try {
+      status = await api("/api/update/status");
+    } catch {
+      // The engine is down while update.ps1/update.sh swaps the files.
+      updateProgress("Engine đang khởi động lại…");
+      return;
+    }
+    const st = status.state || "idle";
+    if (st === "idle") {
+      stopUpdatePoll();
+      updateButton(false);
+      updateProgress("");
+      return;
+    }
+    if (st === "done") {
+      stopUpdatePoll();
+      updateButton(false);
+      updateProgress(`Đã cập nhật lên v${status.version || ""}.`);
+      toast("Đã cập nhật Riu Voice Engine", "success");
+      api("/api/update/status/clear", { method: "POST" }).catch(() => {});
+      if (state.updateStarted) {
+        // Only reload the page when this tab started the update, so a stale
+        // "done" file can never put the page in a reload loop.
+        setTimeout(() => location.reload(), 1500);
+      } else {
+        await loadUpdate();
+      }
+      return;
+    }
+    if (st === "error") {
+      stopUpdatePoll();
+      updateButton(false);
+      updateProgress(status.message || "Cập nhật thất bại.");
+      toast(status.message || "Cập nhật thất bại", "error");
+      api("/api/update/status/clear", { method: "POST" }).catch(() => {});
+      return;
+    }
+    updateButton(true);
+    const label = UPDATE_LABELS[st] || "Đang cập nhật…";
+    const percent = Number(status.percent) > 0 ? ` ${status.percent}%` : "";
+    updateProgress(st === "downloading" ? `${label}${percent}` : label);
+  }
+
+  let updateTimer = null;
+  function stopUpdatePoll() {
+    if (updateTimer) {
+      clearInterval(updateTimer);
+      updateTimer = null;
+    }
+  }
+
+  function startUpdatePoll() {
+    stopUpdatePoll();
+    void pollUpdate();
+    updateTimer = setInterval(pollUpdate, 1200);
+  }
+
+  async function installUpdate() {
+    const version = state.update?.latest || "mới";
+    const ok = await confirmDialog(
+      `Cập nhật lên v${version}?`,
+      "Engine sẽ tải bản mới, cài đè lên bản hiện tại rồi khởi động lại trong vài giây. " +
+        "Cài đặt, từ điển và dữ liệu của bạn được giữ nguyên.",
+      { okLabel: "Cập nhật", danger: false },
+    );
+    if (!ok) return;
+    updateButton(true);
+    try {
+      const result = await api("/api/update/install", { method: "POST" });
+      if (!result.started) {
+        updateButton(false);
+        updateProgress(result.message || "Không bắt đầu được cập nhật.");
+        return;
+      }
+      state.updateStarted = true;
+      updateProgress(`Đang tải bản ${result.version}…`);
+      toast(`Đang tải bản ${result.version}…`);
+      startUpdatePoll();
+    } catch (error) {
+      updateButton(false);
+      updateProgress(error.message);
+      toast(error.message, "error");
+    }
+  }
+
   // -------------------------------------------------------------- event wiring
 
   function wire() {
@@ -397,6 +545,8 @@
         toast(error.message, "error");
       }
     };
+
+    $("update-install").onclick = installUpdate;
 
     $("cleanup-autostart").onclick = async (event) => {
       const button = event.currentTarget;
@@ -490,6 +640,20 @@
     if (!ok) return;
     await loadSettings();
     await loadVoices();
+    await loadUpdate();
+    // An update started before a reload keeps running on the server: resume
+    // watching it instead of showing "no update" while files are being swapped.
+    try {
+      const status = await api("/api/update/status");
+      if (status.state === "done") {
+        updateProgress(`Đã cập nhật lên v${status.version || ""}.`);
+        api("/api/update/status/clear", { method: "POST" }).catch(() => {});
+      } else if (status.state && status.state !== "idle") {
+        startUpdatePoll();
+      }
+    } catch {
+      /* older engine without the update routes */
+    }
     if (location.hash === "#dictionary") activateTab("dictionary");
     setInterval(() => {
       if (!$("engine-status").textContent.includes("Đã thoát")) loadEngine();

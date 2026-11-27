@@ -101,6 +101,41 @@ dù `/health` vẫn 200 khi mở trực tiếp bằng trình duyệt.
 Mặc định `<thư mục cài>/data`. Đặt `RIU_DATA_DIR` để tách dữ liệu ra chỗ khác (ví dụ dưới
 `%LOCALAPPDATA%`) mà không phải sửa `Riu Voice Engine.bat`.
 
+## Cập nhật (tự kiểm tra + cài đè)
+
+Trang Cài đặt có thẻ **Cập nhật**: mở trang là engine tự hỏi bản mới nhất trên GitHub
+(`/api/update/check`, cache 1 giờ). Có bản mới thì thẻ hiện số phiên bản, phần "Có gì mới" và nút
+**Cập nhật ngay**; bấm vào là tải về, cài đè và khởi động lại — người dùng không phải tải zip.
+
+Cơ chế (vì engine đang chạy giữ chính những file sắp bị thay):
+
+1. `app/updater.py` tải đúng gói cho nền tảng (`Riu-Voice-Engine-v<ver>-<suffix>.zip`), đối chiếu
+   `SHA256SUMS.txt` của cùng release, giải nén vào `data/updates/staging`.
+2. Nó chạy `scripts/update.ps1` (Windows) hoặc `scripts/update.sh` (macOS/Linux) từ
+   `data/updates/` — không chạy từ `scripts/` vì thư mục đó sắp bị ghi đè.
+3. Script dừng **chỉ tiến trình của thư mục này**, chép `app/` + `scripts/` (mirror, để module bị
+   xoá cũng biến mất), `runtime/` (cộng thêm) và các file gốc lên trên bản cũ; **`data/` được giữ
+   nguyên** (settings, từ điển, log).
+4. Chạy `scripts/install.ps1` / `install.sh` để dựng lại autostart và khởi động engine.
+
+Tiến trình ghi vào `data/updates/status.json` (`downloading` → `verifying` → `extracting` →
+`copying` → `starting` → `done`/`error`) nên trang vẫn theo dõi được qua lúc engine tắt. Nếu cài
+lỗi, script bật lại engine cũ để người dùng không mất giọng đọc và có thể thử lại.
+
+| Endpoint | Việc |
+| --- | --- |
+| `GET /api/update/check?force=1` | so phiên bản hiện tại với release mới nhất |
+| `GET /api/update/status` | đọc `status.json` |
+| `POST /api/update/install` | bắt đầu tải + cài (chỉ loopback/origin studio) |
+| `POST /api/update/status/clear` | xoá trạng thái sau khi trang đã hiển thị |
+
+Biến môi trường: `RIU_UPDATE=0` tắt kiểm tra; `RIU_UPDATE_REPO` đổi repo release;
+`GITHUB_TOKEN` / `GITHUB_RELEASES_TOKEN` nâng hạn mức GitHub API. `data/updates/` nằm trong
+`.gitignore`.
+
+Bản cũ hơn 1.2.0 không có tính năng này, nên lần nâng cấp đầu tiên vẫn phải tải zip bằng tay —
+từ 1.2.0 trở đi mới tự cập nhật được.
+
 ## Build bản phát hành
 
 ```powershell

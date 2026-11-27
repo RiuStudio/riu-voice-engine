@@ -41,10 +41,12 @@ from .models import (
 from .normalize import apply_dictionary
 from .settings_store import SettingsStore
 from .tts import VoiceEngine
+from .updater import UpdateService
 
 logger = logging.getLogger("voice-engine")
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
+ROOT = Path(__file__).resolve().parent.parent
 STARTED_AT = time.time()
 
 
@@ -65,6 +67,8 @@ def create_app(*, data_dir: Path | str, engine: VoiceEngine | None = None) -> Fa
     app.state.dictionary = dictionary
     app.state.engine = voice_engine
     app.state.data_dir = data_path
+    update_service = UpdateService(root=ROOT, data_dir=data_path)
+    app.state.updates = update_service
 
     # The studio calls us straight from the browser (https page -> loopback), so
     # every response needs CORS headers or Chrome drops it before the app can
@@ -250,6 +254,27 @@ def create_app(*, data_dir: Path | str, engine: VoiceEngine | None = None) -> Fa
             "data_dir": str(data_path),
             "autostart": _autostart_state(),
         }
+
+    # ------------------------------------------------------------------ update
+
+    @app.get("/api/update/check")
+    def update_check(force: int = 0) -> dict[str, Any]:
+        return update_service.check(force=bool(force))
+
+    @app.get("/api/update/status")
+    def update_status() -> dict[str, Any]:
+        return update_service.read_status()
+
+    @app.post("/api/update/install")
+    def update_install(request: Request) -> dict[str, Any]:
+        _require_loopback(request)
+        return update_service.begin_install()
+
+    @app.post("/api/update/status/clear")
+    def update_status_clear(request: Request) -> dict[str, Any]:
+        _require_loopback(request)
+        update_service.clear_status()
+        return {"ok": True}
 
     # ------------------------------------------------------------------ engine
 

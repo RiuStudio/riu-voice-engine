@@ -200,6 +200,8 @@ mark { background: color-mix(in srgb, var(--coral) 22%, transparent); border-rad
 
 .hint, .muted { color: var(--muted); font-size: 0.82rem; }
 .small { font-size: 0.78rem; }
+.notes { margin: 0.35rem 0 0; padding: 0.55rem 0.65rem; border-radius: var(--radius-sm); background: #f7f5f1; font-size: 0.84rem; line-height: 1.45; white-space: pre-wrap; max-height: 11rem; overflow-y: auto; }
+details > summary { cursor: pointer; font-size: 0.82rem; color: var(--muted); margin-top: 0.35rem; }
 .empty { text-align: center; color: var(--muted); padding: 1.25rem 0; font-size: 0.9rem; }
 
 .file { padding: 0.45rem 0.8rem; border: 1px dashed var(--line); border-radius: var(--radius-sm); cursor: pointer; font-size: 0.85rem; }

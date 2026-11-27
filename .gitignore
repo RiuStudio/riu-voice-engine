@@ -2,6 +2,7 @@
 dist/
 .cache/
 data/logs/
+data/updates/
 data/*.pid
 data/engine.port
 data/settings.json
