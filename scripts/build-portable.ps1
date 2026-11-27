@@ -165,7 +165,7 @@ foreach ($item in @("app", "scripts", "data", "moistdata")) {
     Copy-Item -Recurse -Force (Join-Path $Root $item) (Join-Path $Stage $item)
   }
 }
-foreach ($item in @("Riu Voice Engine.bat", "Riu Voice Engine.command", "README.txt", "requirements.txt",
+foreach ($item in @("Riu Voice Engine.bat", "Riu Voice Engine.command", "cleanup.bat", "README.txt", "requirements.txt",
                     "setup.sh", "THIRD-PARTY-NOTICES.txt")) {
   if (-not (Test-Path (Join-Path $Root $item))) { throw "Thieu $item trong source." }
   Copy-Item -Force (Join-Path $Root $item) (Join-Path $Stage $item)
@@ -261,6 +261,8 @@ try {
   if ($commit -and $versionText -notmatch [regex]::Escape($commit)) { throw "VERSION.txt trong zip sai commit" }
 
   foreach ($required in @("app/api.py", "scripts/supervise.py", "scripts/stop.sh", "scripts/stop.ps1",
+                          "scripts/cleanup.ps1", "scripts/cleanup.sh", "scripts/uninstall.ps1",
+                          "cleanup.bat", "moistdata/Don autostart.bat", "moistdata/Don autostart.command",
                           "runtime/python.exe", "data/start-engine.vbs", "setup.sh",
                           "THIRD-PARTY-NOTICES.txt", "LICENSES/Apache-2.0.txt")) {
     if (-not (Get-ZipEntry $archive $required)) { throw "Zip thieu $required" }

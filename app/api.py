@@ -10,6 +10,7 @@ import threading
 import time
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlsplit
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse, Response
@@ -254,6 +255,15 @@ def create_app(*, data_dir: Path | str, engine: VoiceEngine | None = None) -> Fa
             raise HTTPException(status_code=500, detail=message)
         return {"enabled": payload.enabled, "message": message}
 
+    @app.post("/api/engine/cleanup")
+    def cleanup_autostart(request: Request) -> dict[str, Any]:
+        """Drop the login entry so the folder can be deleted without ghost errors."""
+        _require_loopback(request)
+        ok, message = _cleanup_autostart()
+        if not ok:
+            raise HTTPException(status_code=500, detail=message)
+        return {"message": message}
+
     @app.post("/api/engine/shutdown")
     def shutdown(request: Request) -> dict[str, Any]:
         _require_loopback(request)
@@ -334,9 +344,34 @@ def _original_cues(text: str, cues: list[dict]) -> list[dict]:
     return cues
 
 
+# Browsers always send Origin on cross-site POSTs. A page on the open internet
+# can reach 127.0.0.1, so checking the socket alone would let any website start
+# or stop this engine (CSRF / DNS-rebinding). Only allow our own pages, plus the
+# null/absent Origin of scripts (curl, the .bat launchers, the desktop app).
+_LOCAL_ORIGIN_HOSTS = {"127.0.0.1", "localhost", "::1", "[::1]"}
+
+
+def _origin_allowed(origin: str) -> bool:
+    if not origin:
+        return True
+    if origin == "null":
+        return True
+    parsed = urlsplit(origin)
+    if parsed.scheme not in {"http", "https"}:
+        # e.g. chrome-extension://... - the web app never runs there.
+        return False
+    host = (parsed.hostname or "").lower()
+    if host in {h.strip("[]") for h in _LOCAL_ORIGIN_HOSTS}:
+        return True
+    return host.endswith(".localhost")
+
+
 def _require_loopback(request: Request) -> None:
     client = request.client.host if request.client else ""
     if client not in {"127.0.0.1", "::1", "localhost"}:
+        raise HTTPException(status_code=403, detail="Chỉ cho phép từ máy này")
+    origin = request.headers.get("origin", "")
+    if not _origin_allowed(origin):
         raise HTTPException(status_code=403, detail="Chỉ cho phép từ máy này")
 
 
@@ -374,5 +409,32 @@ def _set_autostart(enabled: bool) -> tuple[bool, str]:
         else:
             subprocess.run(["bash", str(target)], check=True, cwd=str(root))
         return True, "Đã bật tự khởi động cùng máy" if enabled else "Đã tắt tự khởi động cùng máy"
+    except Exception as error:  # pragma: no cover - platform specific
+        return False, str(error)
+
+
+def _cleanup_autostart() -> tuple[bool, str]:
+    """Remove autostart + stray processes without needing data/ intact.
+
+    Separate from _set_autostart(False) because uninstall keeps the folder; this
+    is the "I am about to delete the folder" path, so it must not depend on
+    anything inside data/ and must never fail halfway.
+    """
+    root = Path(__file__).resolve().parent.parent
+    script = root / "scripts" / ("cleanup.ps1" if os.name == "nt" else "cleanup.sh")
+    if not script.exists():
+        return False, f"Thiếu script: {script}"
+    try:
+        import subprocess
+
+        if os.name == "nt":
+            subprocess.run(
+                ["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(script)],
+                check=False,
+                cwd=str(root),
+            )
+        else:
+            subprocess.run(["bash", str(script)], check=False, cwd=str(root))
+        return True, "Đã gỡ khởi động cùng máy. Giờ có thể xoá thư mục an toàn."
     except Exception as error:  # pragma: no cover - platform specific
         return False, str(error)

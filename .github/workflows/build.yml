@@ -65,6 +65,8 @@ jobs:
           $names = $archive.Entries | ForEach-Object { $_.FullName.Replace('\', '/') }
           $archive.Dispose()
           $missing = @("runtime/python.exe", "app/api.py", "scripts/stop.ps1",
+                       "scripts/cleanup.ps1", "scripts/cleanup.sh", "cleanup.bat",
+                       "moistdata/Don autostart.bat", "moistdata/Don autostart.command",
                        "THIRD-PARTY-NOTICES.txt", "LICENSES/Apache-2.0.txt", "VERSION.txt") |
             Where-Object { $names -notcontains $_ }
           if ($missing) { throw "Missing in zip: $($missing -join ', ')" }
@@ -76,6 +78,8 @@ jobs:
           ZIP=$(ls dist/Riu-Voice-Engine-v*-${{ matrix.target }}.zip)
           unzip -Z1 "$ZIP" > /tmp/listing.txt
           for f in runtime/bin/python3 app/api.py scripts/stop.sh \
+                   scripts/cleanup.ps1 scripts/cleanup.sh cleanup.bat \
+                   "moistdata/Don autostart.bat" "moistdata/Don autostart.command" \
                    THIRD-PARTY-NOTICES.txt LICENSES/Apache-2.0.txt VERSION.txt requirements.txt; do
             grep -Fxq "$f" /tmp/listing.txt || { echo "MISSING $f"; head -20 /tmp/listing.txt; exit 1; }
           done

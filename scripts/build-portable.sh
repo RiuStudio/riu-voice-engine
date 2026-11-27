@@ -185,6 +185,8 @@ echo "Kiem tra zip..."
 listing="$(unzip -Z1 "$OUT" 2>/dev/null || true)"
 missing=""
 for required in app/api.py scripts/install.ps1 scripts/install.sh scripts/stop.sh scripts/stop.ps1 \
+                scripts/cleanup.ps1 scripts/cleanup.sh scripts/uninstall.ps1 \
+                cleanup.bat "moistdata/Don autostart.bat" "moistdata/Don autostart.command" \
                 scripts/supervise.py requirements.txt VERSION.txt data/start-engine.vbs setup.sh \
                 THIRD-PARTY-NOTICES.txt LICENSES/Apache-2.0.txt; do
   # grep -Fx: exact whole-line match. -qx would also match on a trailing-whitespace

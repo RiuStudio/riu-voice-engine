@@ -142,6 +142,43 @@ def test_engine_shutdown_rejects_remote() -> None:
     assert client.post("/api/engine/shutdown").status_code == 403
 
 
+def test_cross_site_origin_is_rejected() -> None:
+    """A page on the open internet can reach 127.0.0.1; it must not control us.
+
+    Uses /api/engine/cleanup because it is the only guarded route with no side
+    effect on a dev machine (autostart would really install a login item, and
+    shutdown would kill pytest itself).
+    """
+    route = "/api/engine/cleanup"
+
+    local = TestClient(
+        create_app(data_dir=Path(tempfile.mkdtemp(prefix="riu-origin-")), engine=StubEngine()),
+        client=("127.0.0.1", 50000),
+        base_url="http://127.0.0.1",
+    )
+    # Our own pages: the web app runs on another localhost port.
+    for origin in ("http://localhost:3000", "http://127.0.0.1:3001", None):
+        headers = {"Origin": origin} if origin else {}
+        response = local.post(route, headers=headers)
+        assert response.status_code != 403, f"{route} blocked its own caller {origin!r}"
+
+    # Any site on the open internet.
+    for origin in ("https://evil.example", "https://xuongreel.com"):
+        response = local.post(route, headers={"Origin": origin})
+        assert response.status_code == 403, f"{route} accepted {origin}"
+
+
+def test_cleanup_route_runs_cleanup_script() -> None:
+    client = TestClient(
+        create_app(data_dir=Path(tempfile.mkdtemp(prefix="riu-cleanup-")), engine=StubEngine()),
+        client=("127.0.0.1", 50000),
+        base_url="http://127.0.0.1",
+    )
+    response = client.post("/api/engine/cleanup")
+    assert response.status_code == 200
+    assert "message" in response.json()
+
+
 if __name__ == "__main__":
     failures = 0
     for name, fn in sorted(globals().items()):

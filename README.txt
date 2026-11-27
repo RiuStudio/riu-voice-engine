@@ -28,6 +28,21 @@ Tắt / mở lại / gỡ:
   - Gỡ hoàn toàn: moistdata → "Go cai dat" (hoặc: bash setup.sh --uninstall)
     Dữ liệu trong thư mục "data" được giữ lại.
 
+Xoá thư mục này (đọc kỹ):
+  Muốn bỏ hẳn engine thì chạy "Go cai dat" TRƯỚC, rồi mới xoá thư mục.
+  Nếu bạn xoá thư mục trực tiếp, mục khởi động cùng máy vẫn còn và Windows/macOS
+  sẽ báo lỗi mỗi lần đăng nhập.
+
+  Cách gỡ khi thư mục đã bị xoá (chọn 1):
+    - Windows: tải và bấm đúp file này, không cần cài gì:
+        https://github.com/RiuStudio/riu-voice-engine/releases/latest/download/cleanup.bat
+      (hoặc: tải cả bản zip, giải nén, chạy scripts\cleanup.ps1)
+    - macOS / Linux: chạy 1 dòng trong Terminal:
+        curl -fsSL https://raw.githubusercontent.com/RiuStudio/riu-voice-engine/main/scripts/cleanup.sh | bash
+
+  Hai công cụ trên chỉ xoá mục khởi động CỦA ENGINE NÀY và tắt tiến trình của nó.
+  Không đụng vào ứng dụng khác.
+
 Bản cài theo hệ điều hành:
   Mỗi máy cần đúng bản của nó (Windows / macOS Apple chip / macOS Intel / Linux).
   Không dùng chéo được: engine chạy bằng mã máy biên dịch sẵn cho từng hệ điều hành.

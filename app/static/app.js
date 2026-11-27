@@ -398,6 +398,20 @@
       }
     };
 
+    $("cleanup-autostart").onclick = async (event) => {
+      const button = event.currentTarget;
+      button.disabled = true;
+      try {
+        const result = await api("/api/engine/cleanup", { method: "POST" });
+        toast(result.message || "Đã gỡ khởi động cùng máy");
+        await loadEngine();
+      } catch (error) {
+        toast(error.message, "error");
+      } finally {
+        button.disabled = false;
+      }
+    };
+
     $("entry-add").onclick = addEntry;
     for (const id of ["entry-term", "entry-read"]) {
       $(id).addEventListener("keydown", (event) => {

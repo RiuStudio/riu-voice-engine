@@ -8,4 +8,4 @@ Compatible with the CIT Voice Studio HTTP contract so the RiuStudio web app
     POST /api/tts/generate-with-subtitles
 """
 
-__version__ = "1.0.0"
+__version__ = "1.1.0"
