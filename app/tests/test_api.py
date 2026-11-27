@@ -136,6 +136,37 @@ def test_preview_audio_is_wav() -> None:
     assert response.content[:4] == b"RIFF"
 
 
+def test_cors_grants_own_origins_only() -> None:
+    """The studio calls this engine from the browser, so responses need CORS.
+
+    Without Access-Control-Allow-Origin Chrome fails the fetch and "Kiểm tra
+    kết nối" reports the engine as unreachable even while /health returns 200.
+    """
+    client = TestClient(create_app(data_dir=Path(tempfile.mkdtemp(prefix="riu-cors-")), engine=StubEngine()))
+
+    for origin in ("http://localhost:3000", "http://127.0.0.1:3001", "http://app.localhost"):
+        response = client.get("/health", headers={"Origin": origin})
+        assert response.status_code == 200
+        assert response.headers.get("access-control-allow-origin") == origin, origin
+
+    # A preflight must be answered, not 405'd.
+    preflight = client.options(
+        "/api/tts/generate-with-subtitles",
+        headers={
+            "Origin": "http://localhost:3000",
+            "Access-Control-Request-Method": "POST",
+            "Access-Control-Request-Headers": "content-type",
+        },
+    )
+    assert preflight.status_code in {200, 204}, preflight.status_code
+    assert preflight.headers.get("access-control-allow-origin") == "http://localhost:3000"
+
+    # Sites on the open internet must not receive a grant.
+    for origin in ("https://evil.example", "https://xuongreel.com"):
+        response = client.get("/health", headers={"Origin": origin})
+        assert response.headers.get("access-control-allow-origin") is None, origin
+
+
 def test_engine_shutdown_rejects_remote() -> None:
     client = make_client()
     # TestClient connects from "testclient", so loopback guard must reject it.

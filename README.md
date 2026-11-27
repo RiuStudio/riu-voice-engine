@@ -1,7 +1,8 @@
 # Riu Voice Engine
 
-Giọng đọc tiếng Việt chạy trên máy (VieNeu-TTS v3 Turbo, torch-free ONNX) — thay
-cho CIT Voice Studio. Tự chạy khi mở máy, **không cần cài đặt**.
+Giọng đọc tiếng Việt chạy trên máy (VieNeu-TTS v3 Turbo, torch-free ONNX) — thay thế
+CIT Voice Studio (giữ nguyên HTTP contract của CIT), tự chạy khi mở máy, **không cần cài đặt**.
+Hướng dẫn cài cho người dùng cuối: [`docs/riu-voice-engine-cai-dat.md`](../../docs/riu-voice-engine-cai-dat.md).
 
 ## Cấu trúc
 
@@ -60,7 +61,7 @@ python app/tests/test_api.py             # contract HTTP (engine giả, không c
 python app/tests/test_no_regex_fallback.py
 ```
 
-## API (khớp CIT Voice Studio)
+## API (khớp CIT Voice Studio — client RiuStudio không cần đổi)
 
 | Method | Path | Ghi chú |
 | --- | --- | --- |
@@ -75,6 +76,20 @@ python app/tests/test_no_regex_fallback.py
 | GET | `/api/engine/status` · POST `/api/engine/autostart` · `shutdown` | chỉ loopback |
 
 `cues[].text` luôn là **câu gốc** — từ điển chỉ đổi cách đọc, không đổi phụ đề.
+
+### CORS (bắt buộc cho studio)
+
+RiuStudio gọi thẳng engine từ trình duyệt (trang HTTPS → `127.0.0.1`), nên **mọi response phải có
+`Access-Control-Allow-Origin`**, nếu không Chrome chặn trước khi app đọc được `/health`, `/voices`
+hay audio. `create_app()` gắn `CORSMiddleware` chỉ cho origin loopback (`127.0.0.1`, `localhost`,
+`*.localhost`, mọi cổng); site ngoài internet không được cấp. Preflight `OPTIONS` trả 200.
+`test_api.py::test_cors_grants_own_origins_only` khoá hành vi này — một bản build thiếu CORS sẽ
+khiến "Kiểm tra kết nối" báo không kết nối được dù `/health` vẫn 200.
+
+### Dữ liệu (data dir)
+
+Mặc định `<thư mục cài>/data`. Đặt `RIU_DATA_DIR` để tách dữ liệu ra chỗ khác (ví dụ dưới
+`%LOCALAPPDATA%`) mà không phải sửa `Riu Voice Engine.bat`.
 
 ## Build bản phát hành
 

@@ -13,6 +13,7 @@ from typing import Any
 from urllib.parse import urlsplit
 
 from fastapi import FastAPI, HTTPException, Request
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse, Response
 from fastapi.staticfiles import StaticFiles
 
@@ -64,6 +65,19 @@ def create_app(*, data_dir: Path | str, engine: VoiceEngine | None = None) -> Fa
     app.state.dictionary = dictionary
     app.state.engine = voice_engine
     app.state.data_dir = data_path
+
+    # The studio calls us straight from the browser (https page -> loopback), so
+    # every response needs CORS headers or Chrome drops it before the app can
+    # read /health, /voices or the TTS payload. Only our own origins are echoed
+    # (see _origin_allowed); everyone else gets no grant and the browser blocks.
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=[],  # decided per-request by allow_origin_regex below
+        allow_origin_regex=_ALLOWED_ORIGIN_REGEX,
+        allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+        allow_headers=["Content-Type", "Accept", "X-API-Key"],
+        max_age=600,
+    )
 
     # ------------------------------------------------------------ CIT contract
 
@@ -349,6 +363,16 @@ def _original_cues(text: str, cues: list[dict]) -> list[dict]:
 # or stop this engine (CSRF / DNS-rebinding). Only allow our own pages, plus the
 # null/absent Origin of scripts (curl, the .bat launchers, the desktop app).
 _LOCAL_ORIGIN_HOSTS = {"127.0.0.1", "localhost", "::1", "[::1]"}
+
+# CORS mirror of _origin_allowed: any port on loopback (dev servers, the studio
+# on localhost:3000) plus *.localhost. Ports are deliberately open — the socket
+# guard above is what stops the open internet, not the port number.
+_ALLOWED_ORIGIN_REGEX = (
+    r"^https?://("
+    r"127\.0\.0\.1|localhost|\[::1\]|"
+    r"[A-Za-z0-9-]+\.localhost"
+    r")(:\d+)?$"
+)
 
 
 def _origin_allowed(origin: str) -> bool:

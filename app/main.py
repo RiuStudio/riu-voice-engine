@@ -15,6 +15,9 @@ logger = logging.getLogger("voice-engine")
 def resolve_data_dir(value: str | None) -> Path:
     if value:
         return Path(value).expanduser().resolve()
+    env = os.environ.get("RIU_DATA_DIR")
+    if env:
+        return Path(env).expanduser().resolve()
     return Path(__file__).resolve().parent.parent / "data"
 
 
