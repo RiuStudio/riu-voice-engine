@@ -70,6 +70,25 @@ def create_app(*, data_dir: Path | str, engine: VoiceEngine | None = None) -> Fa
     update_service = UpdateService(root=ROOT, data_dir=data_path)
     app.state.updates = update_service
 
+    # The first TTS run downloads the ONNX model (minutes on a slow link). Kick
+    # that off in the background at boot so it never blocks a request.
+    warmup = getattr(voice_engine, "start_warmup", None)
+    if callable(warmup):
+        warmup()
+
+    def _ensure_ready() -> None:
+        """Answer 503 while the model is still loading instead of hanging."""
+        if getattr(voice_engine, "loaded", False):
+            return
+        starter = getattr(voice_engine, "start_warmup", None)
+        if callable(starter):
+            starter()
+        raise HTTPException(
+            status_code=503,
+            detail="Riu Voice Engine đang tải model giọng đọc, vui lòng thử lại sau ít phút.",
+            headers={"Retry-After": "10"},
+        )
+
     # The studio calls us straight from the browser (https page -> loopback), so
     # every response needs CORS headers or Chrome drops it before the app can
     # read /health, /voices or the TTS payload. Loopback is matched by regex and
@@ -113,6 +132,7 @@ def create_app(*, data_dir: Path | str, engine: VoiceEngine | None = None) -> Fa
         text = (payload.text or "").strip()
         if not text:
             raise HTTPException(status_code=422, detail="text rỗng")
+        _ensure_ready()
         applied = apply_dictionary(
             text,
             dictionary,
@@ -231,6 +251,7 @@ def create_app(*, data_dir: Path | str, engine: VoiceEngine | None = None) -> Fa
         text = (payload.text or "").strip()
         if not text:
             raise HTTPException(status_code=422, detail="text rỗng")
+        _ensure_ready()
         applied = apply_dictionary(text, dictionary, use_dictionary=payload.use_dictionary)
         try:
             result = voice_engine.synthesize(
@@ -280,13 +301,17 @@ def create_app(*, data_dir: Path | str, engine: VoiceEngine | None = None) -> Fa
 
     @app.get("/api/engine/status")
     def engine_status() -> dict[str, Any]:
+        info = voice_engine.health()
         return {
             "running": True,
             "pid": os.getpid(),
             "uptime_seconds": round(time.time() - STARTED_AT, 1),
             "started_at": time.strftime("%Y-%m-%dT%H:%M:%S", time.localtime(STARTED_AT)),
             "autostart": _autostart_state(),
-            "ready": voice_engine.loaded,
+            "ready": info.get("ready", False),
+            "loading": info.get("loading", False),
+            "progress": info.get("progress"),
+            "error": info.get("error"),
         }
 
     @app.post("/api/engine/autostart")

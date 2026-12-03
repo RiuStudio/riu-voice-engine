@@ -10,6 +10,16 @@
     { label: "Nhanh", value: 1.15 },
   ];
 
+  async function responseError(response, fallback) {
+    try {
+      const body = await response.json();
+      if (body && typeof body.detail === "string") return body.detail;
+    } catch {
+      /* not JSON */
+    }
+    return fallback || `Lỗi ${response.status}`;
+  }
+
   async function api(path, options = {}) {
     const response = await fetch(path, {
       headers: { "Content-Type": "application/json", ...(options.headers || {}) },
@@ -90,9 +100,15 @@
         api("/api/system/info"),
       ]);
       state.health = health;
-      $("engine-status").textContent = health.ready
-        ? "Sẵn sàng — giọng đọc chạy trên máy"
-        : "Đang tải model…";
+      if (health.ready) {
+        $("engine-status").textContent = "Sẵn sàng — giọng đọc chạy trên máy";
+      } else if (health.loading) {
+        $("engine-status").textContent = health.progress || "Đang tải model…";
+      } else if (health.error) {
+        $("engine-status").textContent = `Không tải được model: ${health.error}`;
+      } else {
+        $("engine-status").textContent = "Chưa sẵn sàng";
+      }
       $("device-badge").hidden = false;
       $("device-badge").textContent = String(health.device || "cpu").toUpperCase();
       $("kv-device").textContent = String(health.device || "cpu").toUpperCase();
@@ -337,7 +353,7 @@
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ text, use_dictionary: useDictionary }),
       });
-      if (!response.ok) throw new Error(`Lỗi ${response.status}`);
+      if (!response.ok) throw new Error(await responseError(response));
       playBlob(await response.blob());
     } catch (error) {
       toast(error.message, "error");
@@ -525,7 +541,7 @@
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ text, use_dictionary: true }),
         });
-        if (!response.ok) throw new Error(`Lỗi ${response.status}`);
+        if (!response.ok) throw new Error(await responseError(response));
         playBlob(await response.blob());
       } catch (error) {
         toast(error.message, "error");

@@ -6,6 +6,7 @@ Run:  python app/tests/test_api.py
 from __future__ import annotations
 
 import base64
+import json
 import sys
 import tempfile
 import wave
@@ -18,8 +19,9 @@ sys.path.insert(0, str(ROOT))
 import numpy as np  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 
+import app.tts as tts_module  # noqa: E402
 from app.api import _configured_origins, _origin_allowed, create_app  # noqa: E402
-from app.tts import SynthesisResult, _build_cues, wav_bytes  # noqa: E402
+from app.tts import SynthesisResult, VoiceEngine, _build_cues, wav_bytes  # noqa: E402
 
 
 class StubEngine:
@@ -62,6 +64,41 @@ def test_health_and_voices() -> None:
     payload = client.get("/voices").json()
     assert len(payload["value"]) == 2
     assert payload["value"][0]["id"]
+
+
+def test_voices_without_model() -> None:
+    """Voice list must come from the bundled JSON, not from loading the model.
+
+    The first TTS run downloads the ONNX weights from HuggingFace; if /voices had
+    to load the model it would hang (or 503) until that download finished. Read
+    the static list instead so the picker fills immediately.
+    """
+    engine = VoiceEngine(mode="v3turbo")
+    assets = Path(tempfile.mkdtemp(prefix="riu-voices-"))
+    (assets / "voices_v3_turbo.json").write_text(
+        json.dumps(
+            {
+                "default_voice": "Hải Đăng",
+                "presets": {
+                    "Minh Quân": {"description": "", "gender": "female"},
+                    "Hải Đăng": {"description": "Bắc", "gender": "male"},
+                },
+            },
+            ensure_ascii=False,
+        ),
+        encoding="utf-8",
+    )
+    original = tts_module._vieneu_assets_dir
+    tts_module._vieneu_assets_dir = lambda: assets
+    try:
+        voices = engine.voices()
+    finally:
+        tts_module._vieneu_assets_dir = original
+
+    assert engine.loaded is False
+    assert [voice["id"] for voice in voices] == ["Hải Đăng", "Minh Quân"]
+    assert voices[0]["gender"] == "nam"
+    assert voices[1]["gender"] == "nữ"
 
 
 def test_synthesis_contract() -> None:
